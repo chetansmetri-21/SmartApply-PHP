@@ -1,0 +1,14 @@
+{
+    "name": "smartapply/student-registration-portal",
+    "description": "SmartApply Online Student Registration Portal - PHP + PDO (SQLite/MySQL)",
+    "type": "project",
+    "require": {
+        "php": ">=8.1",
+        "ext-pdo": "*",
+        "ext-json": "*"
+    },
+    "suggest": {
+        "ext-pdo_mysql": "Required when deploying with cloud MySQL / MariaDB",
+        "ext-pdo_sqlite": "Used for zero-configuration local or persistent-disk SQLite"
+    }
+}

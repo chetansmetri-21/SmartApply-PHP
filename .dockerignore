@@ -1,0 +1,5 @@
+.env
+database/*.sqlite
+database/*.db
+.DS_Store
+Thumbs.db
