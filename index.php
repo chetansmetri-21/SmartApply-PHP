@@ -63,7 +63,7 @@ require_once __DIR__ . '/includes/header.php';
                         <span>Paperless Registration</span>
                     </div>
                     <div class="hero-highlight-item">
-                        <strong><?= max($totalStudents, 4) ?>+</strong>
+                        <strong><?= $totalStudents ?></strong>
                         <span>Applications Submitted</span>
                     </div>
                     <div class="hero-highlight-item">

@@ -54,62 +54,73 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         [$old, $errors, $termsChecked, $parsed] = validate_student_registration($_POST, $validCourseNames, $today);
 
         if (empty($errors)) {
-            $dupStmt = $pdo->prepare('SELECT id FROM students WHERE email = ? LIMIT 1');
+            $dupStmt = $pdo->prepare('SELECT id FROM students WHERE LOWER(email) = LOWER(?) LIMIT 1');
             $dupStmt->execute([$old['email']]);
 
             if ($dupStmt->fetch()) {
                 $errors['email'] = 'An application with this email address already exists. Please log in instead.';
             } else {
-                $applicationId = generate_application_id($pdo);
                 $passwordHash = password_hash($parsed['password'], PASSWORD_BCRYPT);
+                $isPgsql = is_pgsql_pdo($pdo);
+                $insertSql = "INSERT INTO students (
+                        application_id, full_name, email, phone, dob, gender,
+                        address, city, state, pincode,
+                        prev_school, board_university, passing_year, percentage,
+                        course, admission_mode, password_hash, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')"
+                    . ($isPgsql ? ' RETURNING id' : '');
+                $insertStmt = $pdo->prepare($insertSql);
 
-                try {
-                    $insertStmt = $pdo->prepare(
-                        "INSERT INTO students (
-                            application_id, full_name, email, phone, dob, gender,
-                            address, city, state, pincode,
-                            prev_school, board_university, passing_year, percentage,
-                            course, admission_mode, password_hash, status
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')"
-                    );
-                    $insertStmt->execute([
-                        $applicationId,
-                        $old['full_name'],
-                        $old['email'],
-                        $old['phone'],
-                        $old['dob'],
-                        $old['gender'],
-                        $old['address'],
-                        $old['city'],
-                        $old['state'],
-                        $old['pincode'],
-                        $old['prev_school'],
-                        $old['board_university'],
-                        $parsed['passing_year'],
-                        $parsed['percentage'],
-                        $old['course'],
-                        $old['admission_mode'],
-                        $passwordHash,
-                    ]);
+                for ($attempt = 0; $attempt < 3; $attempt++) {
+                    $applicationId = generate_application_id($pdo);
+                    try {
+                        $insertStmt->execute([
+                            $applicationId,
+                            $old['full_name'],
+                            $old['email'],
+                            $old['phone'],
+                            $old['dob'],
+                            $old['gender'],
+                            $old['address'],
+                            $old['city'],
+                            $old['state'],
+                            $old['pincode'],
+                            $old['prev_school'],
+                            $old['board_university'],
+                            $parsed['passing_year'],
+                            $parsed['percentage'],
+                            $old['course'],
+                            $old['admission_mode'],
+                            $passwordHash,
+                        ]);
 
-                    $studentId = (int) $pdo->lastInsertId();
-                    login_student_session([
-                        'id'             => $studentId,
-                        'full_name'      => $old['full_name'],
-                        'email'          => $old['email'],
-                        'application_id' => $applicationId,
-                    ]);
+                        $studentId = $isPgsql
+                            ? (int) $insertStmt->fetchColumn()
+                            : (int) $pdo->lastInsertId();
+                        login_student_session([
+                            'id'             => $studentId,
+                            'full_name'      => $old['full_name'],
+                            'email'          => $old['email'],
+                            'application_id' => $applicationId,
+                        ]);
 
-                    set_flash(
-                        "Application submitted successfully! Your official Application ID is {$applicationId}. Review or print your submitted details below.",
-                        'success'
-                    );
-                    redirect_to('dashboard.php', ['submitted' => '1']);
-                } catch (PDOException $ex) {
-                    if ((string) $ex->getCode() === '23000') {
-                        $errors['email'] = 'An application with this email already exists.';
-                    } else {
-                        throw $ex;
+                        set_flash(
+                            "Application submitted successfully! Your official Application ID is {$applicationId}. Review or print your submitted details below.",
+                            'success'
+                        );
+                        redirect_to('dashboard.php', ['submitted' => '1']);
+                    } catch (PDOException $ex) {
+                        if (!is_unique_violation_exception($ex)) {
+                            throw $ex;
+                        }
+                        $dupStmt->execute([$old['email']]);
+                        if ($dupStmt->fetch()) {
+                            $errors['email'] = 'An application with this email already exists.';
+                            break;
+                        }
+                        if ($attempt === 2) {
+                            $errors['general'] = 'Unable to allocate a unique Application ID due to high concurrency. Please try submitting again.';
+                        }
                     }
                 }
             }

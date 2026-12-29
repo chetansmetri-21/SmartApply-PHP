@@ -70,6 +70,18 @@ function is_ajax_request(): bool
 }
 
 /**
+ * Parse a positive 32-bit SQL integer ID safely (compatible with INT/SERIAL bounds).
+ */
+function parse_positive_int(mixed $raw): int
+{
+    $id = filter_var(trim((string) ($raw ?? '')), FILTER_VALIDATE_INT);
+    if ($id === false || $id <= 0 || $id > 2147483647) {
+        return 0;
+    }
+    return (int) $id;
+}
+
+/**
  * Send a JSON response cleanly and exit.
  */
 function send_json(array $payload, int $statusCode = 200): never
@@ -144,6 +156,16 @@ function format_datetime(?string $value): string
 function is_valid_email(string $email): bool
 {
     return preg_match(SMARTAPPLY_EMAIL_REGEX, $email) === 1;
+}
+
+/**
+ * Verify minimum password length and presence of both letters and numbers.
+ */
+function is_strong_password(string $password, int $minLength = 8): bool
+{
+    return strlen($password) >= $minLength
+        && preg_match('/[A-Za-z]/', $password) === 1
+        && preg_match('/\d/', $password) === 1;
 }
 
 /**
@@ -277,11 +299,7 @@ function validate_student_registration(array $input, array $validCourseNames, Da
         $errors['admission_mode'] = 'Please choose a valid admission mode.';
     }
 
-    if (
-        strlen($password) < 8 ||
-        preg_match('/[A-Za-z]/', $password) !== 1 ||
-        preg_match('/\d/', $password) !== 1
-    ) {
+    if (!is_strong_password($password, 8)) {
         $errors['password'] = 'Password must be at least 8 characters and include letters and numbers.';
     }
     if ($password !== $confirmPassword) {

@@ -9,8 +9,8 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
 require_admin_login();
 
-$studentId = filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT);
-if ($studentId === false || $studentId <= 0) {
+$studentId = parse_positive_int($_GET['id'] ?? 0);
+if ($studentId <= 0) {
     set_flash('Student application record not found.', 'error');
     redirect_to('admin/dashboard.php');
 }

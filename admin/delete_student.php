@@ -15,8 +15,7 @@ if (!verify_csrf_token()) {
     redirect_to('admin/dashboard.php');
 }
 
-$studentId = filter_var(trim((string) ($_POST['student_id'] ?? '')), FILTER_VALIDATE_INT);
-$studentId = ($studentId !== false && $studentId > 0) ? $studentId : 0;
+$studentId = parse_positive_int($_POST['student_id'] ?? '');
 
 if ($studentId <= 0) {
     set_flash('Invalid student record selected for deletion.', 'error');

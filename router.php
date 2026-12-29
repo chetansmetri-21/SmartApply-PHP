@@ -17,10 +17,11 @@ if ($normalized !== '/') {
     $normalized = rtrim($normalized, '/');
 }
 
-// 1. Block direct HTTP access to sensitive configuration, includes, or database files
+// 1. Block direct HTTP access to sensitive configuration, dotfiles, includes, or database files
 if (
     preg_match('#^/(includes|database)(/|$)#', $normalized) === 1 ||
-    preg_match('#^/\.(env|htaccess)#', $normalized) === 1 ||
+    preg_match('#(^|/)\.#', $normalized) === 1 ||
+    preg_match('#^/(router\.php|Dockerfile|Procfile|composer\.(json|lock)|README.*\.md)$#i', $normalized) === 1 ||
     preg_match('#\.(sqlite|db|sql)$#i', $normalized) === 1
 ) {
     http_response_code(403);
@@ -46,6 +47,7 @@ if ($normalized === '/' || $normalized === '/index' || $normalized === '/index.p
 }
 
 $staticRouteMap = [
+    '/setup'                => '/setup.php',
     '/contact'              => '/contact.php',
     '/register'             => '/register.php',
     '/login'                => '/login.php',

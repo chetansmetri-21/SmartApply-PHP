@@ -11,6 +11,8 @@ if (is_admin_logged_in()) {
     redirect_to('admin/dashboard.php');
 }
 
+$pdo = get_db();
+$needsInitialSetup = !smartapply_is_initial_setup_completed($pdo);
 $identifier = '';
 $error = '';
 
@@ -18,16 +20,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $identifier = trim((string) ($_POST['identifier'] ?? ''));
     $password = (string) ($_POST['password'] ?? '');
 
-    if (!verify_csrf_token()) {
+    if ($needsInitialSetup) {
+        $error = 'No administrator account is configured yet. Complete initial setup before signing in.';
+    } elseif (!verify_csrf_token()) {
         $error = 'Security verification failed. Please reload the page and try again.';
     } elseif ($identifier === '' || $password === '') {
         $error = 'Please enter both username/email and password.';
     } else {
-        $pdo = get_db();
         $stmt = $pdo->prepare(
             'SELECT id, full_name, username, email, password_hash, role
              FROM admins
-             WHERE username = ? OR email = ?
+             WHERE username = ? OR LOWER(email) = LOWER(?)
              LIMIT 1'
         );
         $stmt->execute([$identifier, $identifier]);
@@ -57,6 +60,18 @@ require_once dirname(__DIR__) . '/includes/header.php';
             <p class="text-muted mt-12 mb-0">Authorized admissions staff only.</p>
         </div>
 
+        <?php if ($needsInitialSetup): ?>
+            <div class="alert alert-warning" role="alert">
+                <div>
+                    <strong>Initial Administrator Setup Required:</strong>
+                    <span>No administrator account exists yet. Configure <code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code> environment variables or run the one-time setup wizard.</span>
+                    <div class="mt-12">
+                        <a href="<?= e(url_path('setup.php')) ?>" class="btn btn-primary btn-sm">Complete One-Time Setup &rarr;</a>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <?php if ($error !== ''): ?>
             <div class="alert alert-error" role="alert">
                 <span><?= e($error) ?></span>
@@ -70,7 +85,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
                 <label for="adminIdentifier" class="form-label">Admin Username or Email <span class="required-star">*</span></label>
                 <input type="text" id="adminIdentifier" name="identifier" data-required="true"
                        class="form-control" value="<?= e($identifier) ?>"
-                       placeholder="e.g., admin or admin@smartapply.edu" required>
+                       placeholder="Enter admin username or email" required>
                 <span class="field-error"></span>
             </div>
 
@@ -88,7 +103,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
         </form>
 
         <div class="mt-24 text-center">
-            <p class="field-hint mb-16">Default demo credentials are documented in <code>README_PHP.md</code>.</p>
+            <p class="field-hint mb-16">Administrator accounts are provisioned via environment variables or one-time setup.</p>
             <a href="<?= e(url_path('login.php')) ?>" class="btn btn-outline btn-sm">&larr; Back to Student Login</a>
         </div>
     </div>

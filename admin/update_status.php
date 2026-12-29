@@ -10,9 +10,7 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 enforce_post_method();
 require_admin_login();
 
-$rawId = trim((string) ($_POST['student_id'] ?? ''));
-$studentId = filter_var($rawId, FILTER_VALIDATE_INT);
-$studentId = ($studentId !== false && $studentId > 0) ? $studentId : 0;
+$studentId = parse_positive_int($_POST['student_id'] ?? '');
 
 $status = trim((string) ($_POST['status'] ?? ''));
 $remarks = trim((string) ($_POST['admin_remarks'] ?? ''));

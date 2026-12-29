@@ -1,6 +1,6 @@
 # SmartApply – PHP Online Student Registration Portal
 
-PHP (`8.3+`) + PDO (`SQLite` & `MySQL`) conversion of **SmartApply – Online Student Registration Portal** for the **BCSL504 Web Technology Lab** assignment. The original Python Flask + SQLite application in the parent folder remains untouched as a backup.
+PHP (`8.3+`) + PDO (`SQLite`, `MySQL`, & `PostgreSQL`) conversion of **SmartApply – Online Student Registration Portal** for the **BCSL504 Web Technology Lab** assignment. The original Python Flask + SQLite application in the parent folder remains untouched as a backup.
 
 ---
 
@@ -24,27 +24,37 @@ PHP (`8.3+`) + PDO (`SQLite` & `MySQL`) conversion of **SmartApply – Online St
    ```powershell
    php -S 127.0.0.1:8080 router.php
    ```
-   On the first request, `includes/db.php` automatically creates `database/smartapply.sqlite`, sets up all 4 tables, and seeds 1 admin, 6 courses, and 4 sample student records.
-3. Open in your browser:
+   On the first request, `includes/db.php` automatically initializes all schema tables (`admins`, `courses`, `students`, `contact_messages`, `app_settings`) and loads the 6 academic programs once. No default admin or student passwords are created automatically.
+3. Complete initial administrator setup once at `http://127.0.0.1:8080/setup.php` (or set `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables before starting).
+4. Open in your browser:
    - **Home Portal:** `http://127.0.0.1:8080/`
+   - **One-Time Admin Setup:** `http://127.0.0.1:8080/setup.php` (permanently locks once completed)
    - **Registration Form:** `http://127.0.0.1:8080/register.php`
    - **Student Login:** `http://127.0.0.1:8080/login.php`
    - **Admin Login:** `http://127.0.0.1:8080/admin/login.php`
 
 ### XAMPP / Apache Subfolder Execution
-Copy or symlink this `php/` folder into `C:\xampp\htdocs\smartapply` and browse to `http://localhost/smartapply/`. `includes/config.php` detects the subfolder path automatically, and `.htaccess` supports both `.php` filenames and clean URLs (`/register`, `/admin/student/4`).
+Copy or symlink this `php/` folder into `C:\xampp\htdocs\smartapply` and browse to `http://localhost/smartapply/`. `includes/config.php` detects the subfolder path automatically, and `.htaccess` supports both `.php` filenames and clean URLs (`/setup`, `/register`, `/admin/student/4`).
 
 ---
 
-## Demo Accounts (Seeded with PHP BCRYPT Hashes)
+## Secure Initial Setup (No Default Passwords)
 
-- **Admin Portal (`/admin/login.php`)**: Username `admin` (or `admin@smartapply.edu`) / Password `Admin@123`
-- **Student Portal (`/login.php`)**:
-  - `aarav.sharma@student.edu` (`Approved`)
-  - `priya.nair@student.edu` (`Under Review`)
-  - `rohan.verma@student.edu` (`Pending`)
-  - `ananya.iyer@student.edu` (`Approved`)
-  - **Password (all sample students):** `Student@123`
+No hardcoded administrator or student accounts are seeded by default. Student accounts are created exclusively when applicants register via `/register.php`.
+
+### Option A: Environment Variables (Recommended for Render / Docker)
+Configure these environment variables in your platform dashboard (never commit real passwords to `.env` or Git):
+- `ADMIN_USERNAME` (optional, defaults to `admin`)
+- `ADMIN_EMAIL` (required for automatic bootstrap)
+- `ADMIN_PASSWORD` (required, minimum 10 characters including letters and numbers; hashed via `password_hash(..., PASSWORD_BCRYPT)`)
+- `ADMIN_FULL_NAME` and `ADMIN_ROLE` (optional display metadata)
+
+When the application initializes for the first time, the initial administrator is created once and recorded in `app_settings` (`initial_setup_completed = '1'`). Subsequent restarts never overwrite or recreate accounts.
+
+### Option B: Interactive One-Time Web Setup (`/setup.php`)
+If `ADMIN_EMAIL` / `ADMIN_PASSWORD` are not provided, open `/setup.php` (`/setup`) to create the initial administrator interactively in the browser:
+- Set an optional `SETUP_TOKEN` environment variable beforehand to protect `/setup.php` until the first administrator is registered.
+- Once completed, `/setup.php` permanently locks itself and returns HTTP `403` on any future visits or restarts.
 
 ---
 
@@ -56,8 +66,9 @@ This `php/` folder is structured as a standalone deployable root for cloud platf
 1. Push the repository (or the `php/` directory) to GitHub.
 2. Create a new **Web Service** on **Render** or **Railway**:
    - Set **Root Directory** to `php`
-   - Select **Docker** environment (uses `php/Dockerfile` with PHP 8.3 Apache, `pdo_sqlite`, `pdo_mysql`, `mod_rewrite`, and dynamic `$PORT` binding).
+   - Select **Docker** environment (uses `php/Dockerfile` with PHP 8.3 Apache, `pdo_sqlite`, `pdo_mysql`, `pdo_pgsql`, `mod_rewrite`, and dynamic `$PORT` binding).
 3. For persistent data across restarts/redeploys:
+   - **With Render PostgreSQL (Recommended)**: Create a Render PostgreSQL database and link/set `DATABASE_URL` (`postgresql://...` or `postgres://...`) in your Web Service environment variables, along with `ADMIN_EMAIL` + `ADMIN_PASSWORD` (or `SETUP_TOKEN` for `/setup.php`). `includes/db.php` automatically creates all PostgreSQL tables (`database/schema_pgsql.sql`) on first request and runs one-time admin bootstrap if configured.
    - **With MySQL (e.g., Railway MySQL / Aiven)**: Set environment variables `DB_DRIVER=mysql`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` (or `MYSQL_URL`).
    - **With SQLite on Render Persistent Disk**: Mount a disk at `/var/data` and set `SQLITE_PATH=/var/data/smartapply.sqlite`.
 

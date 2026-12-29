@@ -36,7 +36,8 @@ $sql = 'SELECT id, application_id, full_name, email, phone, city,
 $params = [];
 
 if ($searchQuery !== '') {
-    $sql .= ' AND (application_id LIKE ? OR full_name LIKE ? OR email LIKE ? OR phone LIKE ? OR city LIKE ?)';
+    $likeOp = is_pgsql_pdo($pdo) ? 'ILIKE' : 'LIKE';
+    $sql .= " AND (application_id {$likeOp} ? OR full_name {$likeOp} ? OR email {$likeOp} ? OR phone {$likeOp} ? OR city {$likeOp} ?)";
     $like = '%' . $searchQuery . '%';
     array_push($params, $like, $like, $like, $like, $like);
 }

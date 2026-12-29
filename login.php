@@ -26,7 +26,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } else {
         $pdo = get_db();
         $stmt = $pdo->prepare(
-            'SELECT id, application_id, full_name, email, password_hash FROM students WHERE email = ? LIMIT 1'
+            'SELECT id, application_id, full_name, email, password_hash FROM students WHERE LOWER(email) = LOWER(?) LIMIT 1'
         );
         $stmt->execute([$email]);
         $student = $stmt->fetch();
@@ -73,7 +73,7 @@ require_once __DIR__ . '/includes/header.php';
                 <label for="loginEmail" class="form-label">Registered Email Address <span class="required-star">*</span></label>
                 <input type="email" id="loginEmail" name="email" data-required="true"
                        class="form-control" value="<?= e($email) ?>"
-                       placeholder="e.g., aarav.sharma@student.edu" required>
+                       placeholder="Enter your registered email" required>
                 <span class="field-error"></span>
             </div>
 

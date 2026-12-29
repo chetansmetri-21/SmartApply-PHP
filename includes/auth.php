@@ -10,7 +10,14 @@ function is_https_request(): bool
     if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
         return true;
     }
-    if (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') {
+    $forwardedProto = (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '');
+    if ($forwardedProto !== '') {
+        $firstProto = strtolower(trim(explode(',', $forwardedProto)[0]));
+        if ($firstProto === 'https') {
+            return true;
+        }
+    }
+    if (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_SSL'] ?? '')) === 'on') {
         return true;
     }
     return ((int) ($_SERVER['SERVER_PORT'] ?? 80)) === 443;
@@ -94,6 +101,7 @@ function login_student_session(array $student): void
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_regenerate_id(true);
     }
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     $_SESSION['student_id'] = (int) $student['id'];
     $_SESSION['student_name'] = (string) $student['full_name'];
     $_SESSION['student_email'] = (string) $student['email'];
@@ -106,8 +114,12 @@ function logout_student_session(): void
         $_SESSION['student_id'],
         $_SESSION['student_name'],
         $_SESSION['student_email'],
-        $_SESSION['application_id']
+        $_SESSION['application_id'],
+        $_SESSION['csrf_token']
     );
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_regenerate_id(true);
+    }
 }
 
 /**
@@ -120,6 +132,7 @@ function login_admin_session(array $admin): void
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_regenerate_id(true);
     }
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     $_SESSION['admin_id'] = (int) $admin['id'];
     $_SESSION['admin_name'] = (string) $admin['full_name'];
     $_SESSION['admin_username'] = (string) $admin['username'];
@@ -132,6 +145,10 @@ function logout_admin_session(): void
         $_SESSION['admin_id'],
         $_SESSION['admin_name'],
         $_SESSION['admin_username'],
-        $_SESSION['admin_role']
+        $_SESSION['admin_role'],
+        $_SESSION['csrf_token']
     );
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_regenerate_id(true);
+    }
 }
